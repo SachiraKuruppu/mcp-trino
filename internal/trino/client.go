@@ -110,6 +110,10 @@ func (t *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error
 	if t.config.OAuthPassthrough {
 		if token, ok := oauth.GetOAuthToken(req.Context()); ok && token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
+		} else {
+			// Never fall back to the DSN's shared Basic credentials in
+			// passthrough mode — fail auth rather than downgrade identity.
+			req.Header.Del("Authorization")
 		}
 	}
 

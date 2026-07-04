@@ -104,6 +104,15 @@ func (t *headerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error
 		}
 	}
 
+	// Forward the caller's validated OAuth bearer token to Trino (token
+	// passthrough). The token was placed in ctx by oauth-mcp-proxy's HTTP
+	// context func and rides the query context into the driver's requests.
+	if t.config.OAuthPassthrough {
+		if token, ok := oauth.GetOAuthToken(req.Context()); ok && token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+	}
+
 	return t.base.RoundTrip(req)
 }
 
@@ -157,8 +166,12 @@ func NewClient(cfg *config.TrinoConfig) (*Client, error) {
 	db.SetMaxIdleConns(5)
 	db.SetConnMaxLifetime(5 * time.Minute)
 
-	// Test the connection
-	if err := db.Ping(); err != nil {
+	// Test the connection. Skipped in OAuth passthrough mode: there is no
+	// caller token at startup, so the ping would always fail Trino auth even
+	// though per-request queries (which carry the user's token) succeed.
+	if cfg.OAuthPassthrough {
+		log.Println("INFO: OAuth passthrough enabled; skipping startup connectivity ping")
+	} else if err := db.Ping(); err != nil {
 		closeErr := db.Close()
 		if closeErr != nil {
 			log.Printf("Error closing DB connection: %v", closeErr)

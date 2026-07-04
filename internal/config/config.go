@@ -47,6 +47,11 @@ type TrinoConfig struct {
 	EnableImpersonation bool   // Enable Trino user impersonation via X-Trino-User header
 	ImpersonationField  string // JWT field to use for impersonation: "username", "email", or "subject" (default: "username")
 
+	// OAuth token passthrough: forward the caller's validated bearer token to
+	// Trino as the Authorization header (Trino must accept the token's issuer
+	// and audience via its OAuth2 authenticator).
+	OAuthPassthrough bool
+
 	// Query attribution
 	TrinoSource string // Value for X-Trino-Source header (identifies query source to Trino)
 }
@@ -126,6 +131,15 @@ func NewTrinoConfigWithVersion(version string) (*TrinoConfig, error) {
 	// Parse impersonation configuration
 	enableImpersonation, _ := strconv.ParseBool(resolveEnv("TRINO_ENABLE_IMPERSONATION", "false"))
 	impersonationField := strings.ToLower(resolveEnv("TRINO_IMPERSONATION_FIELD", "username"))
+
+	// Parse OAuth passthrough configuration
+	oauthPassthrough, _ := strconv.ParseBool(resolveEnv("TRINO_OAUTH_PASSTHROUGH", "false"))
+	if oauthPassthrough {
+		log.Println("INFO: OAuth token passthrough to Trino enabled (TRINO_OAUTH_PASSTHROUGH=true)")
+		if !oauthEnabled {
+			log.Println("WARNING: TRINO_OAUTH_PASSTHROUGH=true but OAuth is disabled; no token will be available to forward.")
+		}
+	}
 
 	// Parse Trino source configuration with default
 	trinoSource := resolveEnv("TRINO_SOURCE", fmt.Sprintf("mcp-trino/%s", version))
@@ -227,6 +241,7 @@ func NewTrinoConfigWithVersion(version string) (*TrinoConfig, error) {
 		AllowedTables:       allowedTables,
 		EnableImpersonation: enableImpersonation,
 		ImpersonationField:  impersonationField,
+		OAuthPassthrough:    oauthPassthrough,
 		TrinoSource:         trinoSource,
 	}, nil
 }

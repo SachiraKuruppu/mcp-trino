@@ -267,16 +267,27 @@ func trinoConfigToOAuthConfig(cfg *config.TrinoConfig) *oauth.Config {
 		serverURL = fmt.Sprintf("%s://%s:%s", scheme, mcpHost, mcpPort)
 	}
 
+	var scopes []string
+	if s := getEnv("OAUTH_SCOPES", ""); s != "" {
+		for _, scope := range strings.Split(s, ",") {
+			if scope = strings.TrimSpace(scope); scope != "" {
+				scopes = append(scopes, scope)
+			}
+		}
+	}
+
 	return &oauth.Config{
-		Mode:         cfg.OAuthMode,
-		Provider:     cfg.OAuthProvider,
-		RedirectURIs: cfg.OAuthRedirectURIs,
-		Issuer:       cfg.OIDCIssuer,
-		Audience:     cfg.OIDCAudience,
-		ClientID:     cfg.OIDCClientID,
-		ClientSecret: cfg.OIDCClientSecret,
-		ServerURL:    serverURL,
-		JWTSecret:    []byte(cfg.JWTSecret),
+		Mode:             cfg.OAuthMode,
+		Provider:         cfg.OAuthProvider,
+		RedirectURIs:     cfg.OAuthRedirectURIs,
+		FixedRedirectURI: getEnv("OAUTH_FIXED_REDIRECT_URI", ""),
+		Scopes:           scopes,
+		Issuer:           cfg.OIDCIssuer,
+		Audience:         cfg.OIDCAudience,
+		ClientID:         cfg.OIDCClientID,
+		ClientSecret:     cfg.OIDCClientSecret,
+		ServerURL:        serverURL,
+		JWTSecret:        []byte(cfg.JWTSecret),
 	}
 }
 
